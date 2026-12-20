@@ -1,18 +1,18 @@
 // ==========================================================================
-// FOODIES POINT SERVICE WORKER (LIVE PRODUCTION - v20)
+// FOODIES POINT SERVICE WORKER (LIVE PRODUCTION - v21)
 // ==========================================================================
-const CACHE_NAME = 'fp-cache-v20';
+const CACHE_NAME = 'fp-cache-v21';
 
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html?v=20',
-  '/app.js?v=20',
-  '/manifest.json?v=20',
+  '/index.html?v=21',
+  '/app.js?v=21',
+  '/manifest.json?v=21',
   '/icon.png'
 ];
 
 self.addEventListener('install', (event) => {
-  console.log('[Live SW v20] Installing new service worker...');
+  console.log('[Live SW v21] Installing new service worker...');
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -22,7 +22,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[Live SW v20] Activating & wiping old caches...');
+  console.log('[Live SW v21] Activating & wiping old caches...');
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -37,7 +37,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  console.log('[Live SW v20] Native Push Event Received:', event);
+  console.log('[Live SW v21] Native Push Event Received:', event);
 
   let data = { title: "Foodies Point 🍛", body: "Today's live menu is updated!" };
   if (event.data) {
@@ -54,8 +54,11 @@ self.addEventListener('push', (event) => {
     body: data.body,
     icon: iconUrl,
     badge: iconUrl,
-    vibrate: [300, 100, 300, 100, 300], 
-    requireInteraction: true, 
+    tag: 'fp-alert-' + Date.now(),
+    renotify: true,
+    vibrate: [300, 100, 300, 100, 300],
+    requireInteraction: true,
+    timestamp: Date.now(),
     data: { url: self.registration.scope }
   };
 
@@ -66,8 +69,17 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = event.notification.data?.url || self.registration.scope;
+
   event.waitUntil(
-    clients.openWindow(event.notification.data.url || self.registration.scope)
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      return clients.openWindow(targetUrl);
+    })
   );
 });
 
