@@ -1,7 +1,7 @@
 // ==========================================================================
-// 1. FIREBASE & RENDER VAPID CONFIGURATION (v20 - LIVE PRODUCTION)
+// 1. FIREBASE & RENDER VAPID CONFIGURATION (v21 - LIVE PRODUCTION)
 // ==========================================================================
-const CURRENT_APP_VERSION = "v20";
+const CURRENT_APP_VERSION = "v21";
 const VAPID_PUBLIC_KEY = "BCYZCGMueIWWUU7cA2m4-fmHK0gEbmwqfSMHyzXr4AGdyhDi53mct0OoEfnPttK-1D3LV8guB3-RtfFYABa82bo";
 const RENDER_BACKEND_URL = "https://foodies-backend-9vvj.onrender.com";
 
@@ -185,6 +185,8 @@ function updateDashboardMenuHighlight(menuKey) {
 // 2. SPLASH AUTH & RUTHLESS VIGNETTE AD PURGE ENGINE
 // ==========================================================================
 function executeAppLogin() {
+  warmUpPushServer();
+
   const loginBtn = document.getElementById('splash-login-btn');
   const loaderBox = document.getElementById('splash-loader-box');
   const headerBox = document.getElementById('splash-header-box');
@@ -428,6 +430,10 @@ function checkDaily6PMReset() {
 // ==========================================================================
 // 5. MANDATORY APP ONBOARDING & FAIL-PROOF PUSH ENGINE
 // ==========================================================================
+function warmUpPushServer() {
+  fetch(`${RENDER_BACKEND_URL}/ping`, { method: "GET", cache: "no-store" }).catch(() => {});
+}
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -637,6 +643,31 @@ async function requestPushAccess(isSilentSync = false) {
   }
 }
 
+async function postPushWithRetry(payloadObj, retries = 2) {
+  const bodyStr = JSON.stringify(payloadObj);
+  // Browsers enforce a 64KB limit on keepalive requests
+  const useKeepalive = bodyStr.length < 60000;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(`${RENDER_BACKEND_URL}/api/broadcast`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: bodyStr,
+        keepalive: useKeepalive
+      });
+      if (response.ok) return await response.json();
+    } catch (error) {
+      if (attempt === retries) {
+        console.error(`[Push] Failed after ${retries + 1} attempts:`, error);
+        return null;
+      }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+  }
+  return null;
+}
+
 async function sendRenderPushBroadcast(title, message) {
   try {
     const snap = await db.ref('pushSubscriptions').once('value');
@@ -644,14 +675,9 @@ async function sendRenderPushBroadcast(title, message) {
     if (!subsObj) return;
 
     const subscriptions = Object.values(subsObj);
-    const response = await fetch(`${RENDER_BACKEND_URL}/api/broadcast`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, message, subscriptions })
-    });
+    const data = await postPushWithRetry({ title, message, subscriptions });
 
-    const data = await response.json();
-    if (data.expiredEndpoints && data.expiredEndpoints.length > 0) {
+    if (data && data.expiredEndpoints && data.expiredEndpoints.length > 0) {
       data.expiredEndpoints.forEach((expiredUrl) => {
         const dbKey = btoa(expiredUrl).replace(/[.#$/\[\]]/g, "_");
         db.ref(`pushSubscriptions/${dbKey}`).remove();
@@ -664,15 +690,7 @@ async function sendRenderPushBroadcast(title, message) {
 
 async function sendTargetedRenderPush(subscription, title, message) {
   if (!subscription || !subscription.endpoint) return;
-  try {
-    await fetch(`${RENDER_BACKEND_URL}/api/broadcast`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, message, subscriptions: [subscription] })
-    });
-  } catch (error) {
-    console.error(`[Push] Error sending targeted push:`, error);
-  }
+  await postPushWithRetry({ title, message, subscriptions: [subscription] });
 }
 
 async function resolveTargetSubscription(order) {
@@ -699,14 +717,10 @@ async function notifyKitchenNewOrder(orderData) {
 
     const subscriptions = Object.values(subsObj);
     const sectionLabel = orderData.menuLabel || 'Daily Live Menu';
-    fetch(`${RENDER_BACKEND_URL}/api/broadcast`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: `New ${sectionLabel} Order! 🔔`,
-        message: `${orderData.customerName} ordered ${orderData.orderType} for ${orderData.scheduledTime}`,
-        subscriptions
-      })
+    await postPushWithRetry({
+      title: `New ${sectionLabel} Order! 🔔`,
+      message: `${orderData.customerName} ordered ${orderData.orderType} for ${orderData.scheduledTime}`,
+      subscriptions
     });
   } catch(e) {
     console.error("Failed to notify kitchen:", e);
@@ -714,13 +728,13 @@ async function notifyKitchenNewOrder(orderData) {
 }
 
 // ==========================================================================
-// 6. SERVICE WORKER REGISTRATION 
+// 6. SERVICE WORKER REGISTRATION (FIXED URL FOR STABLE PUSH BINDING)
 // ==========================================================================
 let swRegistration = null;
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`/sw.js?v=${CURRENT_APP_VERSION}`, { scope: '/' })
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
     .then((reg) => {
       swRegistration = reg;
       reg.update();
@@ -1836,6 +1850,7 @@ function enterKitchenMode() {
   if (!isKitchenMode) history.pushState({ kitchenMode: true }, '', '#kitchen');
   isKitchenMode = true;
 
+  warmUpPushServer();
   resetKitchenSearchState();
 
   document.getElementById('home-dashboard-view').style.display = 'none';
@@ -2339,6 +2354,7 @@ async function removeTicket(firebaseKey) {
 // 18. INITIALIZE APP ON DOM READY
 // ==========================================================================
 function initFoodiesPoint() {
+  warmUpPushServer();
   enforceInstallGate();
   initSecretTitleSlider();
   checkDaily6PMReset();
