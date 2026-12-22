@@ -10,7 +10,7 @@
 
   <title>Foodies Point</title>
 
-  <link rel="manifest" href="/manifest.json?v=23">
+  <link rel="manifest" href="/manifest.json?v=24">
   <meta name="theme-color" content="#D9534F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -107,7 +107,7 @@
       margin: 4px 0 0 0;
     }
 
-        .splash-loader-box {
+    .splash-loader-box {
       position: absolute;
       top: 50%;
       left: 50%;
@@ -142,7 +142,6 @@
       letter-spacing: 0.4px;
       text-align: center;
     }
-
 
     @keyframes splashSpin {
       0% { transform: rotate(0deg); }
@@ -1158,32 +1157,43 @@
       pointer-events: none;
     }
 
-    /* MANUAL DELIVERY TIME + SEPARATE AM / PM SELECTION BOXES */
+    /* MANUAL DELIVERY TIME: SEPARATE HOURS & MINUTES + AM / PM BOXES */
     .delivery-manual-time-row {
       display: none;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .delivery-manual-time-row input {
-      flex: 1;
-      min-width: 0;
+    .delivery-time-box {
+      width: 58px !important;
+      flex: 0 0 58px;
+      text-align: center;
+      padding: 10px 6px !important;
+      font-weight: 700;
+    }
+
+    .delivery-time-colon {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #555;
+      line-height: 1;
     }
 
     .meridiem-box-group {
       display: flex;
       gap: 6px;
+      margin-left: auto;
       flex-shrink: 0;
     }
 
     .btn-meridiem-box {
-      width: 46px;
+      width: 44px;
       height: 42px;
       border: 1.5px solid var(--border-color);
       border-radius: 8px;
       background: var(--bg-light);
       color: #555;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 800;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -1658,7 +1668,7 @@
 
         <div class="app-title" id="main-app-title">
           <span id="main-app-title-text">Foodies Point</span>
-          <span id="kitchen-version-badge">v22</span>
+          <span id="kitchen-version-badge">v24</span>
         </div>
 
         <div class="header-right-group">
@@ -2007,7 +2017,9 @@
         <input type="time" id="order-time-input" required>
 
         <div id="delivery-manual-time-row" class="delivery-manual-time-row">
-          <input type="text" id="delivery-time-text" inputmode="numeric" placeholder="e.g. 7:30" maxlength="8">
+          <input type="number" id="delivery-hour-input" class="delivery-time-box" inputmode="numeric" placeholder="HH" min="1" max="12">
+          <span class="delivery-time-colon">:</span>
+          <input type="number" id="delivery-minute-input" class="delivery-time-box" inputmode="numeric" placeholder="MM" min="0" max="59">
           <div class="meridiem-box-group">
             <button type="button" id="delivery-am-btn" class="btn-meridiem-box" onclick="selectDeliveryMeridiem('AM')">AM</button>
             <button type="button" id="delivery-pm-btn" class="btn-meridiem-box is-active" onclick="selectDeliveryMeridiem('PM')">PM</button>
@@ -2081,6 +2093,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=22"></script>
+  <script src="/app.js?v=24"></script>
 </body>
 </html>
