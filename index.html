@@ -10,7 +10,7 @@
 
   <title>Foodies Point</title>
 
-  <link rel="manifest" href="/manifest.json?v=22">
+  <link rel="manifest" href="/manifest.json?v=23">
   <meta name="theme-color" content="#D9534F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -107,16 +107,14 @@
       margin: 4px 0 0 0;
     }
 
-    .splash-loader-box {
+        .splash-loader-box {
       position: absolute;
-      top: 25%;
-      left: 0;
-      width: 100%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 16px;
     }
 
     #splash-loader-box {
@@ -133,11 +131,18 @@
     }
 
     .splash-loading-text {
+      position: absolute;
+      bottom: calc(100% + 18px);
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
       color: var(--text-dark);
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       font-weight: 800;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
+      text-align: center;
     }
+
 
     @keyframes splashSpin {
       0% { transform: rotate(0deg); }
