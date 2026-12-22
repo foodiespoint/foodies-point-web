@@ -1,7 +1,7 @@
 // ==========================================================================
-// 1. FIREBASE & RENDER VAPID CONFIGURATION (v23 - LIVE PRODUCTION)
+// 1. FIREBASE & RENDER VAPID CONFIGURATION (v24 - LIVE PRODUCTION)
 // ==========================================================================
-const CURRENT_APP_VERSION = "v23";
+const CURRENT_APP_VERSION = "v24";
 const VAPID_PUBLIC_KEY = "BCYZCGMueIWWUU7cA2m4-fmHK0gEbmwqfSMHyzXr4AGdyhDi53mct0OoEfnPttK-1D3LV8guB3-RtfFYABa82bo";
 const RENDER_BACKEND_URL = "https://foodies-backend-9vvj.onrender.com";
 
@@ -2377,7 +2377,7 @@ function updateQuantity(dishId, change) {
 }
 
 // ==========================================================================
-// 13. ORDER SUBMISSION ENGINE & MANUAL DELIVERY TIME (AM / PM)
+// 13. ORDER SUBMISSION ENGINE & MANUAL DELIVERY TIME (HH / MM + AM / PM)
 // ==========================================================================
 let pendingCustomerOrder = null;
 let selectedDeliveryMeridiem = 'PM';
@@ -2479,12 +2479,23 @@ async function finalizeOrderPlacement() {
   let scheduledTime = '';
 
   if (orderType === 'Delivery') {
-    const typedTime = (document.getElementById('delivery-time-text')?.value || '').trim();
-    if (!typedTime) {
-      alert("Please type a preferred delivery time (e.g. 7:30).");
+    const rawHour = (document.getElementById('delivery-hour-input')?.value || '').trim();
+    const rawMin = (document.getElementById('delivery-minute-input')?.value || '').trim();
+
+    const hourNum = parseInt(rawHour, 10);
+    const minNum = rawMin === '' ? 0 : parseInt(rawMin, 10);
+
+    if (!rawHour || isNaN(hourNum) || hourNum < 1 || hourNum > 12) {
+      alert("Please enter a valid hour (1 to 12).");
       return;
     }
-    scheduledTime = `${typedTime} ${selectedDeliveryMeridiem}`;
+    if (isNaN(minNum) || minNum < 0 || minNum > 59) {
+      alert("Please enter valid minutes (00 to 59).");
+      return;
+    }
+
+    const paddedMin = String(minNum).padStart(2, '0');
+    scheduledTime = `${hourNum}:${paddedMin} ${selectedDeliveryMeridiem}`;
   } else {
     scheduledTime = document.getElementById('order-time-input').value;
     if (!scheduledTime) {
@@ -2570,8 +2581,10 @@ function executeFirebaseOrderSubmission(orderItems, totalAmount, customerProfile
       });
       const takeawayInput = document.getElementById('order-time-input');
       if (takeawayInput) takeawayInput.value = "";
-      const deliveryInput = document.getElementById('delivery-time-text');
-      if (deliveryInput) deliveryInput.value = "";
+      const deliveryHourInput = document.getElementById('delivery-hour-input');
+      if (deliveryHourInput) deliveryHourInput.value = "";
+      const deliveryMinInput = document.getElementById('delivery-minute-input');
+      if (deliveryMinInput) deliveryMinInput.value = "";
     })
     .catch((error) => {
       console.error("Error placing order:", error);
