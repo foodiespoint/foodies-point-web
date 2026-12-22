@@ -1,18 +1,18 @@
 // ==========================================================================
-// FOODIES POINT SERVICE WORKER (LIVE PRODUCTION - v22)
+// FOODIES POINT SERVICE WORKER (LIVE PRODUCTION - v23)
 // ==========================================================================
-const CACHE_NAME = 'fp-cache-v22';
+const CACHE_NAME = 'fp-cache-v23';
 
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html?v=22',
-  '/app.js?v=22',
-  '/manifest.json?v=22',
+  '/index.html?v=23',
+  '/app.js?v=23',
+  '/manifest.json?v=23',
   '/icon.png'
 ];
 
 self.addEventListener('install', (event) => {
-  console.log('[Live SW v22] Installing new service worker...');
+  console.log('[Live SW v23] Installing new service worker...');
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -22,7 +22,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[Live SW v22] Activating & wiping old caches...');
+  console.log('[Live SW v23] Activating & wiping old caches...');
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -37,7 +37,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  console.log('[Live SW v22] Native Push Event Received:', event);
+  console.log('[Live SW v23] Native Push Event Received:', event);
 
   let data = { title: "Foodies Point 🍛", body: "Today's live menu is updated!" };
   if (event.data) {
