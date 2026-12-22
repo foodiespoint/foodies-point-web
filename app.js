@@ -1,7 +1,7 @@
 // ==========================================================================
-// 1. FIREBASE & RENDER VAPID CONFIGURATION (v22 - LIVE PRODUCTION)
+// 1. FIREBASE & RENDER VAPID CONFIGURATION (v23 - LIVE PRODUCTION)
 // ==========================================================================
-const CURRENT_APP_VERSION = "v22";
+const CURRENT_APP_VERSION = "v23";
 const VAPID_PUBLIC_KEY = "BCYZCGMueIWWUU7cA2m4-fmHK0gEbmwqfSMHyzXr4AGdyhDi53mct0OoEfnPttK-1D3LV8guB3-RtfFYABa82bo";
 const RENDER_BACKEND_URL = "https://foodies-backend-9vvj.onrender.com";
 
@@ -908,7 +908,7 @@ function initCustomMenuScrollbar() {
 }
 
 // ==========================================================================
-// 2. SPLASH AUTH & RUTHLESS VIGNETTE AD PURGE ENGINE
+// 2. SPLASH AUTH & LOADING SCREEN (ADS TEMPORARILY COMMENTED OUT)
 // ==========================================================================
 function executeAppLogin() {
   warmUpPushServer();
@@ -927,8 +927,37 @@ function executeAppLogin() {
     splash.style.setProperty('opacity', '1', 'important');
   }
 
-  let adDetected = false;
   let appRevealed = false;
+
+  const enterApp = () => {
+    if (appRevealed) return;
+    appRevealed = true;
+
+    /* --- ADS PAUSED: UNCOMMENT WHEN RE-ENABLING ADS ---
+    purgeAllAds();
+    let purgeCount = 0;
+    const purgeInterval = setInterval(() => {
+      purgeAllAds();
+      purgeCount++;
+      if (purgeCount > 20) clearInterval(purgeInterval);
+    }, 100);
+    --- */
+
+    if (splash) {
+      splash.classList.add('fade-out');
+      setTimeout(() => {
+        splash.style.display = 'none';
+        checkAppOnboarding();
+        showDashboard();
+      }, 400);
+    }
+  };
+
+  // Fake loading screen for 4 seconds while ads are paused
+  setTimeout(enterApp, 4000);
+
+  /* --- ADS PAUSED: UNCOMMENT THIS BLOCK TO RE-ENABLE MONETAG VIGNETTE ADS ---
+  let adDetected = false;
 
   const stripAdOverlays = () => {
     Array.from(document.body.children).forEach(child => {
@@ -959,33 +988,11 @@ function executeAppLogin() {
     });
   };
 
-  const enterApp = () => {
-    if (appRevealed) return;
-    appRevealed = true;
-
-    purgeAllAds();
-    let purgeCount = 0;
-    const purgeInterval = setInterval(() => {
-      purgeAllAds();
-      purgeCount++;
-      if (purgeCount > 20) clearInterval(purgeInterval);
-    }, 100);
-
-    if (splash) {
-      splash.classList.add('fade-out');
-      setTimeout(() => {
-        splash.style.display = 'none';
-        checkAppOnboarding();
-        showDashboard();
-      }, 400);
-    }
-  };
-
   const trackerInterval = setInterval(() => {
     stripAdOverlays();
 
     if (adDetected) return;
-    
+
     const checkNodes = (parent) => {
       Array.from(parent.children).forEach(child => {
         if (!DOM_SAFE_IDS.includes(child.id) && child.tagName === 'DIV') {
@@ -1017,6 +1024,7 @@ function executeAppLogin() {
       enterApp();
     }
   }, 8000);
+  --- END ADS BLOCK --- */
 }
 
 // ==========================================================================
