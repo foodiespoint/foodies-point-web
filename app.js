@@ -1,12 +1,13 @@
 // ==========================================================================
-// 1. FIREBASE & RENDER VAPID CONFIGURATION (v21 - LIVE PRODUCTION)
+// 1. FIREBASE & RENDER VAPID CONFIGURATION (v22 - LIVE PRODUCTION)
 // ==========================================================================
-const CURRENT_APP_VERSION = "v21";
+const CURRENT_APP_VERSION = "v22";
 const VAPID_PUBLIC_KEY = "BCYZCGMueIWWUU7cA2m4-fmHK0gEbmwqfSMHyzXr4AGdyhDi53mct0OoEfnPttK-1D3LV8guB3-RtfFYABa82bo";
 const RENDER_BACKEND_URL = "https://foodies-backend-9vvj.onrender.com";
 
 let db = null;
-let currentAppView = 'dashboard'; 
+let currentAppView = 'dashboard';
+let previousCustomerView = 'dashboard';
 
 try {
   const firebaseConfig = {
@@ -32,17 +33,19 @@ const DOM_SAFE_IDS = [
   'app-root', 'install-gate-overlay', 'app-splash-screen',
   'app-dropdown', 'app-dropdown-backdrop', 'add-item-modal', 'edit-item-modal', 
   'order-options-modal', 'delivery-charge-modal', 'profile-modal', 
-  'notification-permission-modal', 'pin-modal'
+  'notification-permission-modal', 'pin-modal', 'rename-section-modal',
+  'festive-theme-modal'
 ];
 
 // ==========================================================================
-// 1B. MULTI-MENU CONFIGURATION & NEW-ITEM BADGE TRACKER
+// 1B. MULTI-MENU CONFIGURATION, SECTION SETTINGS & FESTIVE THEMES
 // ==========================================================================
 const MENU_CONFIGS = {
   daily: {
     key: 'daily',
     icon: '🍲',
     label: 'Daily Live Menu',
+    defaultDesc: 'Fresh meals, updated daily',
     headerTitle: 'Daily Menu',
     sectionTitle: "Today's Live Menu",
     dbPath: 'dailyMenu',
@@ -54,6 +57,7 @@ const MENU_CONFIGS = {
     key: 'festive',
     icon: '🎉',
     label: 'Festive Special',
+    defaultDesc: 'Exclusive combos & sweets',
     headerTitle: 'Festive Special',
     sectionTitle: 'Festive Special Menu',
     dbPath: 'menus/festive',
@@ -65,6 +69,7 @@ const MENU_CONFIGS = {
     key: 'party',
     icon: '🎊',
     label: 'Bulk / Party Orders',
+    defaultDesc: 'For your special events',
     headerTitle: 'Bulk / Party Orders',
     sectionTitle: 'Bulk & Party Menu',
     dbPath: 'menus/party',
@@ -76,6 +81,7 @@ const MENU_CONFIGS = {
     key: 'preserved',
     icon: '🫙',
     label: 'Preserved Food and Condiments',
+    defaultDesc: 'Homemade pickles, chutneys & spreads',
     headerTitle: 'Preserved & Condiments',
     sectionTitle: 'Preserved Food & Condiments',
     dbPath: 'menus/preserved',
@@ -88,6 +94,7 @@ const MENU_CONFIGS = {
     key: 'bakery',
     icon: '🥐',
     label: 'Bakery Products',
+    defaultDesc: 'Fresh cakes, cupcakes & baked treats',
     headerTitle: 'Bakery Products',
     sectionTitle: 'Fresh Bakery Menu',
     dbPath: 'menus/bakery',
@@ -97,13 +104,293 @@ const MENU_CONFIGS = {
   }
 };
 
-// Dropdown options: 100gm up to 1kg (1000gm) in increments of 50gm
+const DEFAULT_FESTIVE_ITEMS = [
+  { id: 'fest-001', category: '', name: 'Tutty-Fruity Cup', price: 18 },
+  { id: 'fest-002', category: '', name: 'Chocolate Cup Cake', price: 22 },
+  { id: 'fest-003', category: '', name: 'Choco-Lava Cup Cake', price: 38 },
+  { id: 'fest-004', category: '', name: 'Fruit n Nuts Sponge Cup Cake', price: 40 },
+  { id: 'fest-005', category: '', name: 'Donut', price: 28 },
+  { id: 'fest-006', category: '', name: 'Croissant', price: 48 },
+  { id: 'fest-007', category: '', name: 'Triangle Mini Pizza', price: 50 },
+  { id: 'fest-008', category: '', name: 'Veg. Burger', price: 50 }
+];
+
+function mergeDefaultFestiveItems(remoteCatalog) {
+  const remoteList = Array.isArray(remoteCatalog)
+    ? remoteCatalog.filter(Boolean)
+    : (remoteCatalog && typeof remoteCatalog === 'object' ? Object.values(remoteCatalog).filter(Boolean) : []);
+
+  const deletedDefaults = sectionSettings.festive?.deletedDefaults || {};
+  const merged = [...remoteList];
+  const existingIds = new Set(merged.map(i => i.id));
+  const existingNames = new Set(merged.map(i => (i.name || '').trim().toLowerCase()));
+
+  DEFAULT_FESTIVE_ITEMS.forEach((defItem) => {
+    if (deletedDefaults[defItem.id]) return;
+    const normName = defItem.name.trim().toLowerCase();
+    if (!existingIds.has(defItem.id) && !existingNames.has(normName)) {
+      merged.push({ ...defItem });
+    }
+  });
+
+  return merged;
+}
+
+const FESTIVE_THEMES = {
+  default: {
+    key: 'default',
+    name: 'Classic (Default)',
+    pillLabel: '',
+    icon: '🎉',
+    motif: '',
+    bannerTitle: '',
+    bannerSub: '',
+    accent: '#D9534F',
+    accentSoft: '#E8F5E9',
+    cardBorder: '#EAEAEA',
+    iconBg: '#E8F5E9',
+    iconColor: '#2E7D32',
+    bannerBg: '',
+    bannerText: '',
+    menuBg: '#F8F9FA',
+    dotColor: 'rgba(217, 83, 79, 0.08)',
+    btnBg: '#D9534F'
+  },
+  newyear: {
+    key: 'newyear',
+    name: 'New Year',
+    pillLabel: 'New Year',
+    icon: '🥂',
+    motif: '✨ 🥂 🎆',
+    bannerTitle: 'Happy New Year Specials',
+    bannerSub: 'Celebrate the new year with freshly made treats!',
+    accent: '#1E3A5F',
+    accentSoft: '#EDF2FA',
+    cardBorder: '#C5D5EA',
+    iconBg: '#EDF2FA',
+    iconColor: '#1E3A5F',
+    bannerBg: 'linear-gradient(135deg, #162238 0%, #2A4370 100%)',
+    bannerText: '#FFE082',
+    menuBg: '#F4F7FC',
+    dotColor: 'rgba(30, 58, 95, 0.09)',
+    btnBg: '#1E3A5F'
+  },
+  sankranti: {
+    key: 'sankranti',
+    name: 'Makar Sankranti / Lohri',
+    pillLabel: 'Sankranti & Lohri',
+    icon: '🪁',
+    motif: '🪁 🔥 🌾',
+    bannerTitle: 'Makar Sankranti & Lohri Specials',
+    bannerSub: 'Warm seasonal sweets & festive delicacies',
+    accent: '#D96B00',
+    accentSoft: '#FFF3E0',
+    cardBorder: '#FFD180',
+    iconBg: '#FFF3E0',
+    iconColor: '#D96B00',
+    bannerBg: 'linear-gradient(135deg, #E65100 0%, #FB8C00 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#FFFBF4',
+    dotColor: 'rgba(217, 107, 0, 0.10)',
+    btnBg: '#D96B00'
+  },
+  patriotic: {
+    key: 'patriotic',
+    name: 'Republic / Independence Day',
+    pillLabel: 'Tricolor Special',
+    icon: '🇮🇳',
+    motif: '🇮🇳 ✨ 🕊️',
+    bannerTitle: 'Tricolor Festive Specials',
+    bannerSub: 'Celebrating together with homemade flavours',
+    accent: '#137333',
+    accentSoft: '#EEF7F0',
+    cardBorder: '#FFCC80',
+    iconBg: '#FFF3E0',
+    iconColor: '#E65100',
+    bannerBg: 'linear-gradient(135deg, #E67E22 0%, #1E8449 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#F9FCF9',
+    dotColor: 'rgba(19, 115, 51, 0.09)',
+    btnBg: '#137333'
+  },
+  holi: {
+    key: 'holi',
+    name: 'Holi',
+    pillLabel: 'Holi Special',
+    icon: '🎨',
+    motif: '🎨 🌈 ✨',
+    bannerTitle: 'Happy Holi Specials',
+    bannerSub: 'Gujiya, chaat & colourful festive favourites',
+    accent: '#C2185B',
+    accentSoft: '#FCE4EC',
+    cardBorder: '#F48FB1',
+    iconBg: '#FCE4EC',
+    iconColor: '#C2185B',
+    bannerBg: 'linear-gradient(135deg, #D81B60 0%, #8E24AA 55%, #00ACC1 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#FFF8FB',
+    dotColor: 'rgba(194, 24, 91, 0.09)',
+    btnBg: '#C2185B'
+  },
+  navratri: {
+    key: 'navratri',
+    name: 'Navratri / Durga Puja',
+    pillLabel: 'Navratri Special',
+    icon: '🔱',
+    motif: '🔱 🌺 🪔',
+    bannerTitle: 'Shubh Navratri & Puja Specials',
+    bannerSub: 'Pure satvik, falahaar & festive bhog',
+    accent: '#B71C1C',
+    accentSoft: '#FFEBEE',
+    cardBorder: '#EF9A9A',
+    iconBg: '#FFEBEE',
+    iconColor: '#B71C1C',
+    bannerBg: 'linear-gradient(135deg, #B71C1C 0%, #E65100 100%)',
+    bannerText: '#FFF8E1',
+    menuBg: '#FFF9F7',
+    dotColor: 'rgba(183, 28, 28, 0.09)',
+    btnBg: '#B71C1C'
+  },
+  eid: {
+    key: 'eid',
+    name: 'Eid',
+    pillLabel: 'Eid Mubarak',
+    icon: '🌙',
+    motif: '🌙 ⭐ ✨',
+    bannerTitle: 'Eid Mubarak Specials',
+    bannerSub: 'Royal feasts, kebabs & sweet celebrations',
+    accent: '#0F5C45',
+    accentSoft: '#E8F5F0',
+    cardBorder: '#A7D7C5',
+    iconBg: '#E8F5F0',
+    iconColor: '#0F5C45',
+    bannerBg: 'linear-gradient(135deg, #0D3B2E 0%, #1B6E55 100%)',
+    bannerText: '#FFE082',
+    menuBg: '#F4FAF7',
+    dotColor: 'rgba(15, 92, 69, 0.09)',
+    btnBg: '#0F5C45'
+  },
+  rakhi: {
+    key: 'rakhi',
+    name: 'Raksha Bandhan',
+    pillLabel: 'Rakhi Special',
+    icon: '🧵',
+    motif: '🧵 🎁 🍬',
+    bannerTitle: 'Happy Raksha Bandhan Specials',
+    bannerSub: 'Homemade sweets & festive gift treats',
+    accent: '#AD1457',
+    accentSoft: '#FCE4EC',
+    cardBorder: '#F48FB1',
+    iconBg: '#FCE4EC',
+    iconColor: '#AD1457',
+    bannerBg: 'linear-gradient(135deg, #C2185B 0%, #EF6C00 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#FFF8FA',
+    dotColor: 'rgba(173, 20, 87, 0.09)',
+    btnBg: '#AD1457'
+  },
+  janmashtami: {
+    key: 'janmashtami',
+    name: 'Janmashtami',
+    pillLabel: 'Janmashtami',
+    icon: '🦚',
+    motif: '🦚 ✨ 🪈',
+    bannerTitle: 'Happy Janmashtami Specials',
+    bannerSub: 'Traditional prasad, sweets & vrat treats',
+    accent: '#00695C',
+    accentSoft: '#E0F2F1',
+    cardBorder: '#80CBC4',
+    iconBg: '#E0F2F1',
+    iconColor: '#00695C',
+    bannerBg: 'linear-gradient(135deg, #00695C 0%, #1565C0 100%)',
+    bannerText: '#FFF59D',
+    menuBg: '#F4FBFA',
+    dotColor: 'rgba(0, 105, 92, 0.09)',
+    btnBg: '#00695C'
+  },
+  ganesh: {
+    key: 'ganesh',
+    name: 'Ganesh Chaturthi',
+    pillLabel: 'Ganesh Chaturthi',
+    icon: '🪔',
+    motif: '🪔 🌼 🍬',
+    bannerTitle: 'Ganesh Chaturthi Specials',
+    bannerSub: 'Fresh modaks, laddus & auspicious treats',
+    accent: '#D84315',
+    accentSoft: '#FFF3E0',
+    cardBorder: '#FFCC80',
+    iconBg: '#FFF3E0',
+    iconColor: '#D84315',
+    bannerBg: 'linear-gradient(135deg, #D84315 0%, #F57C00 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#FFFBF5',
+    dotColor: 'rgba(216, 67, 21, 0.09)',
+    btnBg: '#D84315'
+  },
+  diwali: {
+    key: 'diwali',
+    name: 'Diwali',
+    pillLabel: 'Diwali Special',
+    icon: '🪔',
+    motif: '🪔 ✨ 🎇',
+    bannerTitle: 'Shubh Deepavali Specials',
+    bannerSub: 'Handcrafted mithai, namkeen & festive hampers',
+    accent: '#8E244D',
+    accentSoft: '#FDF1F5',
+    cardBorder: '#F2C97D',
+    iconBg: '#FFF8E1',
+    iconColor: '#C65D00',
+    bannerBg: 'linear-gradient(135deg, #4A1230 0%, #8E244D 58%, #C65D00 100%)',
+    bannerText: '#FFE082',
+    menuBg: '#FFFBF5',
+    dotColor: 'rgba(198, 93, 0, 0.10)',
+    btnBg: '#8E244D'
+  },
+  christmas: {
+    key: 'christmas',
+    name: 'Christmas',
+    pillLabel: 'Christmas Special',
+    icon: '🎄',
+    motif: '🎄 ❄️ 🎁',
+    bannerTitle: 'Merry Christmas Specials',
+    bannerSub: 'Freshly baked cakes, treats & holiday cheer',
+    accent: '#1B5E20',
+    accentSoft: '#E8F5E9',
+    cardBorder: '#A5D6A7',
+    iconBg: '#E8F5E9',
+    iconColor: '#1B5E20',
+    bannerBg: 'linear-gradient(135deg, #B71C1C 0%, #1B5E20 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#F6FBF7',
+    dotColor: 'rgba(27, 94, 32, 0.09)',
+    btnBg: '#B71C1C'
+  },
+  valentine: {
+    key: 'valentine',
+    name: "Valentine's / Special Day",
+    pillLabel: 'Special Day',
+    icon: '❤️',
+    motif: '❤️ ✨ 🧁',
+    bannerTitle: 'Special Day Treats',
+    bannerSub: 'Sweet surprises & celebratory delights',
+    accent: '#C2185B',
+    accentSoft: '#FCE4EC',
+    cardBorder: '#F48FB1',
+    iconBg: '#FCE4EC',
+    iconColor: '#C2185B',
+    bannerBg: 'linear-gradient(135deg, #AD1457 0%, #E91E63 100%)',
+    bannerText: '#FFFFFF',
+    menuBg: '#FFF7FA',
+    dotColor: 'rgba(194, 24, 91, 0.09)',
+    btnBg: '#C2185B'
+  }
+};
+
 const DROPDOWN_WEIGHT_STEPS_GRAMS = [
   100, 150, 200, 250, 300, 350, 400, 450, 500,
   550, 600, 650, 700, 750, 800, 850, 900, 950, 1000
 ];
 
-// Stepper (+/-) maximum limit: 2.5kg (2500gm)
 const MAX_STEPPER_WEIGHT_GRAMS = 2500;
 
 function formatWeightLabel(grams) {
@@ -130,14 +417,334 @@ const menuSnapshotsByKey = {
 };
 
 const sectionCatalogsByKey = {
-  festive: [],
+  festive: [...DEFAULT_FESTIVE_ITEMS],
   party: [],
   preserved: [],
   bakery: []
 };
 
+let sectionSettings = {};
+
+function isSectionEnabled(menuKey) {
+  const s = sectionSettings[menuKey];
+  return !(s && s.enabled === false);
+}
+
+function getSectionLabel(menuKey) {
+  const cfg = MENU_CONFIGS[menuKey] || MENU_CONFIGS.daily;
+  const custom = sectionSettings[menuKey]?.customName;
+  return (custom && custom.trim()) ? custom.trim() : cfg.label;
+}
+
+function getSectionDesc(menuKey) {
+  const cfg = MENU_CONFIGS[menuKey] || MENU_CONFIGS.daily;
+  const custom = sectionSettings[menuKey]?.customDesc;
+  return (custom && custom.trim()) ? custom.trim() : cfg.defaultDesc;
+}
+
+function getFestiveTheme() {
+  const themeKey = sectionSettings.festive?.theme || 'default';
+  return FESTIVE_THEMES[themeKey] || FESTIVE_THEMES.default;
+}
+
+function loadSectionSettings() {
+  if (!db) return;
+  db.ref('section_settings').on('value', (snap) => {
+    sectionSettings = snap.val() || {};
+    applySectionSettingsToUI();
+  });
+}
+
+function applySectionSettingsToUI() {
+  const festiveTheme = getFestiveTheme();
+
+  Object.keys(MENU_CONFIGS).forEach((menuKey) => {
+    const cfg = MENU_CONFIGS[menuKey];
+    const enabled = isSectionEnabled(menuKey);
+    const label = getSectionLabel(menuKey);
+    const desc = getSectionDesc(menuKey);
+
+    const custCard = document.getElementById(cfg.cardId);
+    if (custCard) {
+      const titleEl = custCard.querySelector('.dash-text h3');
+      const descEl = custCard.querySelector('.dash-text p');
+      const iconEl = custCard.querySelector('.dash-icon');
+      const arrowEl = custCard.querySelector('.dash-arrow');
+      const statusPill = document.getElementById(`cust-disabled-pill-${menuKey}`);
+
+      if (titleEl) titleEl.textContent = label;
+      if (descEl) descEl.textContent = desc;
+
+      if (enabled) {
+        custCard.classList.remove('section-disabled');
+        if (statusPill) statusPill.style.display = 'none';
+      } else {
+        custCard.classList.add('section-disabled');
+        if (statusPill) statusPill.style.display = 'inline-block';
+      }
+
+      if (menuKey === 'festive') {
+        const themePill = document.getElementById('festive-card-theme-pill');
+        if (festiveTheme.key !== 'default' && enabled) {
+          custCard.classList.add('festive-card-accented');
+          custCard.style.background = '#FFFFFF';
+          custCard.style.borderColor = festiveTheme.cardBorder;
+          custCard.style.borderLeft = `6px solid ${festiveTheme.accent}`;
+          custCard.style.boxShadow = '0 5px 14px rgba(0, 0, 0, 0.06)';
+          if (iconEl) {
+            iconEl.textContent = festiveTheme.icon;
+            iconEl.style.background = festiveTheme.iconBg;
+            iconEl.style.color = festiveTheme.iconColor;
+          }
+          if (arrowEl) {
+            arrowEl.style.color = festiveTheme.accent;
+          }
+          if (themePill) {
+            themePill.textContent = `${festiveTheme.icon} ${festiveTheme.pillLabel}`;
+            themePill.style.background = festiveTheme.accentSoft;
+            themePill.style.color = festiveTheme.accent;
+            themePill.style.borderColor = festiveTheme.cardBorder;
+            themePill.style.display = 'inline-flex';
+          }
+        } else {
+          custCard.classList.remove('festive-card-accented');
+          custCard.style.background = '';
+          custCard.style.borderColor = '';
+          custCard.style.borderLeft = '';
+          custCard.style.boxShadow = '';
+          if (iconEl) {
+            iconEl.textContent = cfg.icon;
+            iconEl.style.background = '#E8F5E9';
+            iconEl.style.color = '#2E7D32';
+          }
+          if (arrowEl) {
+            arrowEl.style.color = '';
+          }
+          if (themePill) {
+            themePill.style.display = 'none';
+          }
+        }
+      }
+    }
+
+    const kitchenCard = document.getElementById(`kitchen-card-${menuKey}`);
+    if (kitchenCard) {
+      const kTitleEl = kitchenCard.querySelector('.dash-text h3');
+      const kDescEl = kitchenCard.querySelector('.dash-text p');
+      const kToggleBtn = document.getElementById(`kitchen-toggle-btn-${menuKey}`);
+      const kIconEl = kitchenCard.querySelector('.dash-icon');
+
+      if (kTitleEl) kTitleEl.textContent = label;
+      if (kDescEl) kDescEl.textContent = desc;
+
+      if (enabled) {
+        kitchenCard.classList.remove('kitchen-card-disabled');
+        if (kToggleBtn) {
+          kToggleBtn.className = 'btn-section-ctrl btn-section-active';
+          kToggleBtn.textContent = '🟢 Active';
+        }
+      } else {
+        kitchenCard.classList.add('kitchen-card-disabled');
+        if (kToggleBtn) {
+          kToggleBtn.className = 'btn-section-ctrl btn-section-disabled';
+          kToggleBtn.textContent = '🔴 Disabled';
+        }
+      }
+
+      if (menuKey === 'festive') {
+        const themeBtn = document.getElementById('kitchen-festive-theme-btn');
+        if (themeBtn) {
+          themeBtn.textContent = festiveTheme.key === 'default'
+            ? '🎨 Theme'
+            : `🎨 ${festiveTheme.name}`;
+        }
+        if (kIconEl) {
+          kIconEl.textContent = festiveTheme.icon;
+          kIconEl.style.background = festiveTheme.iconBg;
+          kIconEl.style.color = festiveTheme.iconColor;
+        }
+      }
+    }
+
+    updateDashboardMenuHighlight(menuKey);
+  });
+
+  if (!isKitchenMode && currentAppView === 'live-menu') {
+    const activeLabel = getSectionLabel(activeCustomerMenuKey);
+    document.getElementById('main-app-title-text').textContent = activeLabel;
+    const sectionTitleEl = document.getElementById('customer-menu-section-title');
+    if (sectionTitleEl) sectionTitleEl.textContent = activeLabel;
+    applyFestiveMenuDecoration(activeCustomerMenuKey);
+    renderCustomerMenuFromSnapshot(menuSnapshotsByKey[activeCustomerMenuKey]);
+  }
+
+  if (isKitchenMode) {
+    const kSectionTitle = document.getElementById('kitchen-section-title');
+    if (kSectionTitle) {
+      kSectionTitle.textContent = `Kitchen Console - ${getSectionLabel(activeKitchenMenuKey)}`;
+    }
+    if (activeKitchenMenuKey === 'festive') {
+      renderKitchenMenu();
+    }
+    renderKitchenOrdersAccordion();
+  }
+}
+
+function applyFestiveMenuDecoration(menuKey) {
+  const customerView = document.getElementById('customer-view');
+  const banner = document.getElementById('festive-theme-banner');
+  const upperHalf = document.getElementById('customer-upper-half');
+  const sectionTitleEl = document.getElementById('customer-menu-section-title');
+  if (!customerView || !banner || !upperHalf) return;
+
+  if (menuKey === 'festive' && isSectionEnabled('festive')) {
+    const theme = getFestiveTheme();
+    if (theme.key !== 'default') {
+      customerView.classList.add('festive-themed-active');
+      customerView.style.setProperty('--festive-accent', theme.accent);
+      customerView.style.setProperty('--festive-accent-soft', theme.accentSoft);
+      customerView.style.setProperty('--festive-card-border', theme.cardBorder);
+      customerView.style.setProperty('--festive-btn-bg', theme.btnBg);
+      customerView.style.setProperty('--festive-dot', theme.dotColor);
+
+      banner.style.display = 'block';
+      banner.style.background = theme.bannerBg;
+      banner.style.color = theme.bannerText;
+      banner.innerHTML = `
+        <div class="festive-banner-motif">${theme.motif}</div>
+        <div class="festive-banner-title">${theme.bannerTitle}</div>
+        <div class="festive-banner-sub">${theme.bannerSub}</div>
+      `;
+
+      upperHalf.style.backgroundColor = theme.menuBg;
+      if (sectionTitleEl) {
+        sectionTitleEl.innerHTML = `<span style="margin-right:6px;">${theme.icon}</span>${getSectionLabel('festive')}`;
+      }
+      requestAnimationFrame(updateCustomMenuScrollbar);
+      return;
+    }
+  }
+
+  customerView.classList.remove('festive-themed-active');
+  customerView.style.removeProperty('--festive-accent');
+  customerView.style.removeProperty('--festive-accent-soft');
+  customerView.style.removeProperty('--festive-card-border');
+  customerView.style.removeProperty('--festive-btn-bg');
+  customerView.style.removeProperty('--festive-dot');
+
+  banner.style.display = 'none';
+  banner.innerHTML = '';
+  upperHalf.style.backgroundColor = '';
+  if (sectionTitleEl) {
+    sectionTitleEl.textContent = getSectionLabel(menuKey);
+  }
+  requestAnimationFrame(updateCustomMenuScrollbar);
+}
+
+function toggleSectionEnabled(menuKey) {
+  if (!db) return alert("Database connection is not ready.");
+  const currentlyEnabled = isSectionEnabled(menuKey);
+  const nextEnabled = !currentlyEnabled;
+  const label = getSectionLabel(menuKey);
+
+  const actionWord = nextEnabled ? 'enable' : 'disable';
+  if (!confirm(`Are you sure you want to ${actionWord} "${label}" for customers?`)) return;
+
+  db.ref(`section_settings/${menuKey}/enabled`).set(nextEnabled)
+    .catch((err) => console.error("Error toggling section:", err));
+}
+
+function openRenameSectionModal(menuKey) {
+  const cfg = MENU_CONFIGS[menuKey];
+  if (!cfg) return;
+
+  document.getElementById('rename-section-key').value = menuKey;
+  document.getElementById('rename-section-name-input').value = getSectionLabel(menuKey);
+  document.getElementById('rename-section-desc-input').value = getSectionDesc(menuKey);
+  document.getElementById('rename-section-modal').style.display = 'flex';
+}
+
+function closeRenameSectionModal() {
+  document.getElementById('rename-section-modal').style.display = 'none';
+}
+
+function saveRenamedSection() {
+  if (!db) return alert("Database connection is not ready.");
+  const menuKey = document.getElementById('rename-section-key').value;
+  const newName = document.getElementById('rename-section-name-input').value.trim();
+  const newDesc = document.getElementById('rename-section-desc-input').value.trim();
+
+  if (!newName) {
+    alert("Please enter a valid section name.");
+    return;
+  }
+
+  db.ref(`section_settings/${menuKey}`).update({
+    customName: newName,
+    customDesc: newDesc
+  }).then(() => {
+    closeRenameSectionModal();
+  }).catch((err) => console.error("Error renaming section:", err));
+}
+
+function resetSectionNameToDefault() {
+  if (!db) return;
+  const menuKey = document.getElementById('rename-section-key').value;
+  const cfg = MENU_CONFIGS[menuKey];
+  if (!cfg) return;
+
+  db.ref(`section_settings/${menuKey}`).update({
+    customName: null,
+    customDesc: null
+  }).then(() => {
+    closeRenameSectionModal();
+  }).catch((err) => console.error("Error resetting section name:", err));
+}
+
+function openFestiveThemeModal() {
+  const listContainer = document.getElementById('festive-theme-options-list');
+  if (!listContainer) return;
+
+  const activeThemeKey = getFestiveTheme().key;
+  listContainer.innerHTML = '';
+
+  Object.values(FESTIVE_THEMES).forEach((theme) => {
+    const isSelected = (theme.key === activeThemeKey);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `theme-option-btn${isSelected ? ' is-selected' : ''}`;
+    btn.onclick = () => selectFestiveTheme(theme.key);
+
+    const swatchBg = theme.key === 'default' ? '#E8F5E9' : theme.bannerBg;
+    btn.innerHTML = `
+      <span class="theme-option-swatch" style="background: ${swatchBg};">${theme.icon}</span>
+      <span class="theme-option-name">${theme.name}</span>
+      ${isSelected ? '<span class="theme-selected-check">✓</span>' : ''}
+    `;
+    listContainer.appendChild(btn);
+  });
+
+  document.getElementById('festive-theme-modal').style.display = 'flex';
+}
+
+function closeFestiveThemeModal() {
+  document.getElementById('festive-theme-modal').style.display = 'none';
+}
+
+function selectFestiveTheme(themeKey) {
+  if (!db) return alert("Database connection is not ready.");
+  if (!FESTIVE_THEMES[themeKey]) return;
+
+  db.ref('section_settings/festive/theme').set(themeKey)
+    .then(() => {
+      closeFestiveThemeModal();
+    })
+    .catch((err) => console.error("Error saving festive theme:", err));
+}
+
 function getCatalogForMenu(menuKey) {
   if (menuKey === 'daily') return activeMenuItems;
+  if (menuKey === 'festive') return mergeDefaultFestiveItems(sectionCatalogsByKey.festive);
   return sectionCatalogsByKey[menuKey] || [];
 }
 
@@ -163,6 +770,11 @@ function updateDashboardMenuHighlight(menuKey) {
   const card = document.getElementById(cfg.cardId);
   if (!card) return;
 
+  if (!isSectionEnabled(menuKey)) {
+    card.classList.remove('has-new-items');
+    return;
+  }
+
   const snapshot = menuSnapshotsByKey[menuKey];
   const currentIds = snapshot ? Object.keys(snapshot) : [];
 
@@ -179,6 +791,120 @@ function updateDashboardMenuHighlight(menuKey) {
   } else {
     card.classList.remove('has-new-items');
   }
+}
+
+// ==========================================================================
+// 1C. ALWAYS-VISIBLE CUSTOM MENU SCROLLBAR WITH UP & DOWN ARROWS
+// ==========================================================================
+function updateCustomMenuScrollbar() {
+  const scrollEl = document.getElementById('customer-menu-scroll-area');
+  const rail = document.getElementById('menu-custom-scrollbar');
+  const track = document.getElementById('menu-scroll-track');
+  const thumb = document.getElementById('menu-scroll-thumb');
+  const upBtn = document.getElementById('menu-scroll-up-btn');
+  const downBtn = document.getElementById('menu-scroll-down-btn');
+
+  if (!scrollEl || !rail || !track || !thumb) return;
+
+  const clientH = scrollEl.clientHeight;
+  const scrollH = scrollEl.scrollHeight;
+
+  if (scrollH > clientH + 2) {
+    rail.style.display = 'flex';
+    const trackH = track.clientHeight;
+    if (trackH <= 0) return;
+
+    const thumbH = Math.max(28, (clientH / scrollH) * trackH);
+    const maxScroll = scrollH - clientH;
+    const scrollRatio = maxScroll > 0 ? Math.min(1, Math.max(0, scrollEl.scrollTop / maxScroll)) : 0;
+    const maxThumbTop = Math.max(0, trackH - thumbH);
+
+    thumb.style.height = `${thumbH}px`;
+    thumb.style.transform = `translateY(${scrollRatio * maxThumbTop}px)`;
+
+    if (upBtn) upBtn.disabled = (scrollEl.scrollTop <= 1);
+    if (downBtn) downBtn.disabled = (scrollEl.scrollTop >= maxScroll - 1);
+  } else {
+    rail.style.display = 'none';
+  }
+}
+
+function scrollCustomerMenu(deltaY) {
+  const scrollEl = document.getElementById('customer-menu-scroll-area');
+  if (!scrollEl) return;
+  scrollEl.scrollBy({ top: deltaY, behavior: 'smooth' });
+}
+
+function initCustomMenuScrollbar() {
+  const scrollEl = document.getElementById('customer-menu-scroll-area');
+  const track = document.getElementById('menu-scroll-track');
+  const thumb = document.getElementById('menu-scroll-thumb');
+  if (!scrollEl || !track || !thumb) return;
+
+  scrollEl.addEventListener('scroll', updateCustomMenuScrollbar, { passive: true });
+  window.addEventListener('resize', updateCustomMenuScrollbar);
+
+  let isDragging = false;
+  let dragStartY = 0;
+  let dragStartScrollTop = 0;
+
+  const startDrag = (clientY) => {
+    isDragging = true;
+    dragStartY = clientY;
+    dragStartScrollTop = scrollEl.scrollTop;
+    thumb.classList.add('is-dragging');
+  };
+
+  const moveDrag = (clientY) => {
+    if (!isDragging) return;
+    const trackH = track.clientHeight;
+    const thumbH = thumb.offsetHeight;
+    const maxThumbTop = Math.max(1, trackH - thumbH);
+    const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    const deltaY = clientY - dragStartY;
+    scrollEl.scrollTop = dragStartScrollTop + (deltaY / maxThumbTop) * maxScroll;
+  };
+
+  const endDrag = () => {
+    if (!isDragging) return;
+    isDragging = false;
+    thumb.classList.remove('is-dragging');
+  };
+
+  thumb.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+      e.preventDefault();
+      startDrag(e.touches[0].clientY);
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchmove', (e) => {
+    if (isDragging && e.touches.length > 0) {
+      e.preventDefault();
+      moveDrag(e.touches[0].clientY);
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchend', endDrag);
+
+  thumb.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    startDrag(e.clientY);
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (isDragging) moveDrag(e.clientY);
+  });
+
+  window.addEventListener('mouseup', endDrag);
+
+  track.addEventListener('click', (e) => {
+    if (e.target === thumb) return;
+    const rect = track.getBoundingClientRect();
+    const clickRatio = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    scrollEl.scrollTo({ top: clickRatio * maxScroll, behavior: 'smooth' });
+  });
 }
 
 // ==========================================================================
@@ -294,45 +1020,101 @@ function executeAppLogin() {
 }
 
 // ==========================================================================
-// 2B. CUSTOMER DASHBOARD ROUTING ENGINE
+// 2B. CUSTOMER DASHBOARD, MENU & ORDER HISTORY ROUTING ENGINE
 // ==========================================================================
+function syncCustomerHeaderOrdersBtn() {
+  const ordersBtn = document.getElementById('header-customer-orders-btn');
+  if (!ordersBtn) return;
+
+  if (!isKitchenMode && (currentAppView === 'dashboard' || currentAppView === 'live-menu')) {
+    ordersBtn.style.display = 'inline-flex';
+  } else {
+    ordersBtn.style.display = 'none';
+  }
+}
+
 function showDashboard(pushToHistory = true) {
   currentAppView = 'dashboard';
+  previousCustomerView = 'dashboard';
   
   document.getElementById('customer-view').style.display = 'none';
+  document.getElementById('customer-orders-view').style.display = 'none';
   document.getElementById('kitchen-dashboard-view').style.display = 'none';
   document.getElementById('kitchen-view').style.display = 'none';
   document.getElementById('home-dashboard-view').style.display = 'flex';
   
   document.getElementById('header-back-btn').style.display = 'none';
   document.getElementById('main-app-title-text').textContent = 'Foodies Point';
+  syncCustomerHeaderOrdersBtn();
 
-  Object.keys(MENU_CONFIGS).forEach(k => updateDashboardMenuHighlight(k));
+  applySectionSettingsToUI();
 
   if (pushToHistory) history.pushState({ page: 'dashboard' }, '', '#dashboard');
 }
 
 function openMenuCategory(menuKey = 'daily', pushToHistory = true) {
   const cfg = MENU_CONFIGS[menuKey] || MENU_CONFIGS.daily;
+
+  if (!isSectionEnabled(cfg.key)) {
+    return;
+  }
+
   activeCustomerMenuKey = cfg.key;
   currentAppView = 'live-menu';
+  previousCustomerView = 'live-menu';
 
   markMenuItemsAsSeen(cfg.key);
 
   document.getElementById('home-dashboard-view').style.display = 'none';
+  document.getElementById('customer-orders-view').style.display = 'none';
   document.getElementById('kitchen-dashboard-view').style.display = 'none';
   document.getElementById('kitchen-view').style.display = 'none';
   document.getElementById('customer-view').style.display = 'flex';
   
+  const activeLabel = getSectionLabel(cfg.key);
   document.getElementById('header-back-btn').style.display = 'inline-flex';
-  document.getElementById('main-app-title-text').textContent = cfg.headerTitle;
+  document.getElementById('main-app-title-text').textContent = activeLabel;
+  syncCustomerHeaderOrdersBtn();
 
   const sectionTitleEl = document.getElementById('customer-menu-section-title');
-  if (sectionTitleEl) sectionTitleEl.textContent = cfg.sectionTitle;
+  if (sectionTitleEl) sectionTitleEl.textContent = activeLabel;
 
+  const scrollEl = document.getElementById('customer-menu-scroll-area');
+  if (scrollEl) scrollEl.scrollTop = 0;
+
+  applyFestiveMenuDecoration(cfg.key);
   renderCustomerMenuFromSnapshot(menuSnapshotsByKey[cfg.key]);
 
   if (pushToHistory) history.pushState({ page: 'live-menu', menuKey: cfg.key }, '', `#menu-${cfg.key}`);
+}
+
+function openCustomerOrdersPage(pushToHistory = true) {
+  if (isKitchenMode) return;
+
+  if (currentAppView === 'live-menu' || currentAppView === 'dashboard') {
+    previousCustomerView = currentAppView;
+  }
+  currentAppView = 'customer-orders';
+
+  document.getElementById('home-dashboard-view').style.display = 'none';
+  document.getElementById('customer-view').style.display = 'none';
+  document.getElementById('kitchen-dashboard-view').style.display = 'none';
+  document.getElementById('kitchen-view').style.display = 'none';
+  document.getElementById('customer-orders-view').style.display = 'flex';
+
+  document.getElementById('header-back-btn').style.display = 'inline-flex';
+  document.getElementById('main-app-title-text').textContent = 'My Orders';
+  syncCustomerHeaderOrdersBtn();
+
+  renderCustomerOrderHistory();
+
+  if (pushToHistory) {
+    history.pushState(
+      { page: 'customer-orders', from: previousCustomerView, menuKey: activeCustomerMenuKey },
+      '',
+      '#orders'
+    );
+  }
 }
 
 function openLiveMenu(pushToHistory = true) {
@@ -403,7 +1185,6 @@ function checkDaily6PMReset() {
   const todayStr = now.toDateString();
   const lastResetDate = localStorage.getItem('fp_last_reset_date');
 
-  // Strictly applies ONLY to Daily Live Menu; all other sections remain unaffected
   if (hour >= 18 && hour < 21 && lastResetDate !== todayStr) {
     localStorage.setItem('fp_last_reset_date', todayStr);
     menuSnapshotsByKey.daily = null;
@@ -645,7 +1426,6 @@ async function requestPushAccess(isSilentSync = false) {
 
 async function postPushWithRetry(payloadObj, retries = 2) {
   const bodyStr = JSON.stringify(payloadObj);
-  // Browsers enforce a 64KB limit on keepalive requests
   const useKeepalive = bodyStr.length < 60000;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -935,7 +1715,9 @@ function loadDynamicMenuCatalog() {
   if (!db) return;
   db.ref('menu_catalog').on('value', (snap) => {
     const catalog = snap.val();
-    activeMenuItems = catalog ? catalog : [...DEFAULT_MENU_ITEMS];
+    activeMenuItems = Array.isArray(catalog)
+      ? catalog.filter(Boolean)
+      : (catalog && typeof catalog === 'object' ? Object.values(catalog).filter(Boolean) : [...DEFAULT_MENU_ITEMS]);
     if (isKitchenMode && activeKitchenMenuKey === 'daily') renderKitchenMenu();
     if (!isKitchenMode && currentAppView === 'live-menu' && activeCustomerMenuKey === 'daily') {
       renderCustomerMenuFromSnapshot(menuSnapshotsByKey.daily);
@@ -946,7 +1728,13 @@ function loadDynamicMenuCatalog() {
     const cfg = MENU_CONFIGS[menuKey];
     db.ref(cfg.catalogPath).on('value', (snap) => {
       const catalog = snap.val();
-      sectionCatalogsByKey[menuKey] = Array.isArray(catalog) ? catalog : [];
+      if (menuKey === 'festive') {
+        sectionCatalogsByKey.festive = mergeDefaultFestiveItems(catalog);
+      } else {
+        sectionCatalogsByKey[menuKey] = Array.isArray(catalog)
+          ? catalog.filter(Boolean)
+          : (catalog && typeof catalog === 'object' ? Object.values(catalog).filter(Boolean) : []);
+      }
       if (isKitchenMode && activeKitchenMenuKey === menuKey) renderKitchenMenu();
       if (!isKitchenMode && currentAppView === 'live-menu' && activeCustomerMenuKey === menuKey) {
         renderCustomerMenuFromSnapshot(menuSnapshotsByKey[menuKey]);
@@ -1048,7 +1836,7 @@ function saveNewItem() {
     if (db) db.ref('menu_catalog').set(activeMenuItems);
   } else {
     const cfg = MENU_CONFIGS[activeKitchenMenuKey];
-    const list = sectionCatalogsByKey[activeKitchenMenuKey] || [];
+    const list = [...getCatalogForMenu(activeKitchenMenuKey)];
     list.push(newItem);
     sectionCatalogsByKey[activeKitchenMenuKey] = list;
     if (db && cfg) db.ref(cfg.catalogPath).set(list);
@@ -1096,16 +1884,50 @@ function saveEditedItem() {
     }
   } else {
     const cfg = MENU_CONFIGS[activeKitchenMenuKey];
-    const list = sectionCatalogsByKey[activeKitchenMenuKey] || [];
+    const list = [...getCatalogForMenu(activeKitchenMenuKey)];
     const itemIndex = list.findIndex(i => i.id === id);
     if (itemIndex > -1) {
       list[itemIndex].name = newName;
       list[itemIndex].price = newPrice;
+      sectionCatalogsByKey[activeKitchenMenuKey] = list;
       if (db && cfg) db.ref(cfg.catalogPath).set(list);
     }
   }
   renderKitchenMenu();
   closeEditItemModal();
+}
+
+function deleteKitchenCatalogItem(id) {
+  const cfg = MENU_CONFIGS[activeKitchenMenuKey] || MENU_CONFIGS.daily;
+  const catalog = getCatalogForMenu(activeKitchenMenuKey);
+  const item = catalog.find(i => i.id === id);
+  if (!item) return;
+
+  if (!confirm(`Delete "${item.name}" permanently from ${getSectionLabel(cfg.key)}?`)) {
+    return;
+  }
+
+  delete kitchenCheckedState[id];
+  if (db) {
+    db.ref(`${cfg.dbPath}/${id}`).remove();
+  }
+
+  if (activeKitchenMenuKey === 'daily') {
+    activeMenuItems = activeMenuItems.filter(i => i.id !== id);
+    if (db) db.ref('menu_catalog').set(activeMenuItems);
+  } else {
+    if (activeKitchenMenuKey === 'festive' && DEFAULT_FESTIVE_ITEMS.some(d => d.id === id)) {
+      if (!sectionSettings.festive) sectionSettings.festive = {};
+      if (!sectionSettings.festive.deletedDefaults) sectionSettings.festive.deletedDefaults = {};
+      sectionSettings.festive.deletedDefaults[id] = true;
+      if (db) db.ref(`section_settings/festive/deletedDefaults/${id}`).set(true);
+    }
+    const updatedList = catalog.filter(i => i.id !== id);
+    sectionCatalogsByKey[activeKitchenMenuKey] = updatedList;
+    if (db && cfg) db.ref(cfg.catalogPath).set(updatedList);
+  }
+
+  renderKitchenMenu();
 }
 
 // ==========================================================================
@@ -1198,10 +2020,11 @@ function renderKitchenMenu() {
           <div class="price">₹${dish.price}${priceSuffix}</div>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+      <div class="kitchen-item-actions">
         <button type="button" class="btn-oos ${isOOS ? 'is-oos' : ''}" onclick="toggleOutOfStock('${dish.id}')">
           ${isOOS ? '🔴 Out of Stock' : '🟢 In Stock'}
         </button>
+        <button type="button" class="btn-delete-item" onclick="deleteKitchenCatalogItem('${dish.id}')" aria-label="Delete item">🗑</button>
       </div>
     `;
     container.appendChild(card);
@@ -1221,7 +2044,10 @@ function renderKitchenMenu() {
           <div class="price">₹${dish.price}${priceSuffix}</div>
         </div>
       </div>
-      <button type="button" class="btn-edit-item" onclick="openEditItemModal('${dish.id}')">✏ Edit</button>
+      <div class="kitchen-item-actions">
+        <button type="button" class="btn-edit-item" onclick="openEditItemModal('${dish.id}')">✏ Edit</button>
+        <button type="button" class="btn-delete-item" onclick="deleteKitchenCatalogItem('${dish.id}')" aria-label="Delete item">🗑</button>
+      </div>
     `;
     container.appendChild(card);
   });
@@ -1249,7 +2075,10 @@ function renderKitchenMenu() {
               <div class="price">₹${dish.price}${priceSuffix}</div>
             </div>
           </div>
-          <button type="button" class="btn-edit-item" onclick="openEditItemModal('${dish.id}')">✏ Edit</button>
+          <div class="kitchen-item-actions">
+            <button type="button" class="btn-edit-item" onclick="openEditItemModal('${dish.id}')">✏ Edit</button>
+            <button type="button" class="btn-delete-item" onclick="deleteKitchenCatalogItem('${dish.id}')" aria-label="Delete item">🗑</button>
+          </div>
         `;
         container.appendChild(card);
       });
@@ -1285,24 +2114,25 @@ function publishDailyMenu() {
   if (!db) return alert("Database connection is not ready. Please refresh.");
 
   const cfg = MENU_CONFIGS[activeKitchenMenuKey] || MENU_CONFIGS.daily;
+  const label = getSectionLabel(cfg.key);
   const selectedCount = Object.keys(kitchenCheckedState).length;
 
   if (selectedCount === 0) {
-    if (confirm(`No items selected. Do you want to clear all items from ${cfg.label}?`)) {
+    if (confirm(`No items selected. Do you want to clear all items from ${label}?`)) {
       clearDailyMenu();
     }
     return;
   }
 
-  const confirmMsg = `Are you sure you want to publish ${selectedCount} selected items to ${cfg.label}?`;
+  const confirmMsg = `Are you sure you want to publish ${selectedCount} selected items to ${label}?`;
   if (!confirm(confirmMsg)) return;
 
   db.ref(cfg.dbPath).set(kitchenCheckedState)
     .then(() => {
-      alert(`${cfg.label} published successfully (${selectedCount} items)!`);
+      alert(`${label} published successfully (${selectedCount} items)!`);
       sendRenderPushBroadcast(
-        `${cfg.label} Up! 🍛`,
-        `We just published ${selectedCount} items to ${cfg.label}.`
+        `${label} Up! 🍛`,
+        `We just published ${selectedCount} items to ${label}.`
       );
     })
     .catch((error) => console.error("Error publishing menu:", error));
@@ -1311,7 +2141,8 @@ function publishDailyMenu() {
 function clearDailyMenu() {
   if (!db) return;
   const cfg = MENU_CONFIGS[activeKitchenMenuKey] || MENU_CONFIGS.daily;
-  if (confirm(`Remove all items from ${cfg.label}?`)) {
+  const label = getSectionLabel(cfg.key);
+  if (confirm(`Remove all items from ${label}?`)) {
     db.ref(cfg.dbPath).remove()
       .then(() => {
         kitchenCheckedState = {};
@@ -1396,10 +2227,25 @@ function renderCustomerMenuFromSnapshot(activeIds) {
 
   container.innerHTML = '';
 
-  // 6 PM - 9 PM closing window applies ONLY to Daily Live Menu; all other sections remain open
+  const cfg = MENU_CONFIGS[activeCustomerMenuKey] || MENU_CONFIGS.daily;
+  const activeLabel = getSectionLabel(cfg.key);
+
+  if (!isSectionEnabled(cfg.key)) {
+    container.innerHTML = `
+      <div style="text-align:center; padding: 48px 20px; color:#555;">
+        <div style="font-size: 2.3rem; margin-bottom: 10px;">⏸️</div>
+        <h3 style="color:#D9534F; font-size: 1.1rem; margin-bottom: 6px;">${activeLabel} is Currently Unavailable</h3>
+        <p style="font-size: 0.92rem; color: #666;">This section has been temporarily disabled by the kitchen.</p>
+      </div>
+    `;
+    if (placeOrderBtn) placeOrderBtn.disabled = true;
+    requestAnimationFrame(updateCustomMenuScrollbar);
+    return;
+  }
+
   if (activeCustomerMenuKey === 'daily' && isDuringBreakWindow()) {
     container.innerHTML = `
-      <div style="text-align:center; padding: 40px 20px; color:#555;">
+      <div style="text-align:center; padding: 48px 20px; color:#555;">
         <div style="font-size: 2.5rem; margin-bottom: 12px;">🌙</div>
         <h3 style="color:#D9534F; font-size: 1.15rem; margin-bottom: 8px;">We're Closed for the Day!</h3>
         <p style="font-size: 0.95rem; line-height: 1.5; color: #666;">
@@ -1409,16 +2255,17 @@ function renderCustomerMenuFromSnapshot(activeIds) {
       </div>
     `;
     if (placeOrderBtn) placeOrderBtn.disabled = true;
+    requestAnimationFrame(updateCustomMenuScrollbar);
     return;
   }
 
   if (placeOrderBtn) placeOrderBtn.disabled = false;
 
-  const cfg = MENU_CONFIGS[activeCustomerMenuKey] || MENU_CONFIGS.daily;
   const isWeightMenu = !!cfg.isWeightBased;
 
   if (!activeIds || Object.keys(activeIds).length === 0) {
-    container.innerHTML = `<p style="text-align:center; padding: 40px 20px; color:#666;">The kitchen is preparing ${cfg.label}. Please check back shortly!</p>`;
+    container.innerHTML = `<p style="text-align:center; padding: 48px 20px; color:#666;">The kitchen is preparing ${activeLabel}. Please check back shortly!</p>`;
+    requestAnimationFrame(updateCustomMenuScrollbar);
     return;
   }
 
@@ -1482,6 +2329,8 @@ function renderCustomerMenuFromSnapshot(activeIds) {
       container.appendChild(card);
     }
   });
+
+  requestAnimationFrame(updateCustomMenuScrollbar);
 }
 
 function listenForCustomerLiveMenu() {
@@ -1520,11 +2369,39 @@ function updateQuantity(dishId, change) {
 }
 
 // ==========================================================================
-// 13. ORDER SUBMISSION ENGINE
+// 13. ORDER SUBMISSION ENGINE & MANUAL DELIVERY TIME (AM / PM)
 // ==========================================================================
 let pendingCustomerOrder = null;
+let selectedDeliveryMeridiem = 'PM';
+
+function selectDeliveryMeridiem(period) {
+  selectedDeliveryMeridiem = period;
+  const amBtn = document.getElementById('delivery-am-btn');
+  const pmBtn = document.getElementById('delivery-pm-btn');
+  if (amBtn) amBtn.classList.toggle('is-active', period === 'AM');
+  if (pmBtn) pmBtn.classList.toggle('is-active', period === 'PM');
+}
+
+function handleOrderTypeChange() {
+  const orderType = document.getElementById('order-type-select')?.value;
+  const takeawayTimeInput = document.getElementById('order-time-input');
+  const deliveryTimeRow = document.getElementById('delivery-manual-time-row');
+
+  if (orderType === 'Delivery') {
+    if (takeawayTimeInput) takeawayTimeInput.style.display = 'none';
+    if (deliveryTimeRow) deliveryTimeRow.style.display = 'flex';
+  } else {
+    if (takeawayTimeInput) takeawayTimeInput.style.display = 'block';
+    if (deliveryTimeRow) deliveryTimeRow.style.display = 'none';
+  }
+}
 
 function openOrderOptionsModal() {
+  if (!isSectionEnabled(activeCustomerMenuKey)) {
+    alert("This section is currently unavailable.");
+    return;
+  }
+
   if (activeCustomerMenuKey === 'daily' && isDuringBreakWindow()) {
     alert("Orders are closed for today. Tomorrow's menu will be available starting at 9:00 PM tonight!");
     return;
@@ -1576,9 +2453,11 @@ function openOrderOptionsModal() {
     total: totalAmount,
     profile: JSON.parse(profileStr),
     menuKey: cfg.key,
-    menuLabel: cfg.label
+    menuLabel: getSectionLabel(cfg.key)
   };
-  
+
+  handleOrderTypeChange();
+  selectDeliveryMeridiem(selectedDeliveryMeridiem);
   document.getElementById('order-options-modal').style.display = 'flex';
 }
 
@@ -1589,11 +2468,21 @@ function closeOrderOptionsModal() {
 
 async function finalizeOrderPlacement() {
   const orderType = document.getElementById('order-type-select').value;
-  const scheduledTime = document.getElementById('order-time-input').value;
+  let scheduledTime = '';
 
-  if (!scheduledTime) {
-    alert("Please select a preferred time for your order.");
-    return;
+  if (orderType === 'Delivery') {
+    const typedTime = (document.getElementById('delivery-time-text')?.value || '').trim();
+    if (!typedTime) {
+      alert("Please type a preferred delivery time (e.g. 7:30).");
+      return;
+    }
+    scheduledTime = `${typedTime} ${selectedDeliveryMeridiem}`;
+  } else {
+    scheduledTime = document.getElementById('order-time-input').value;
+    if (!scheduledTime) {
+      alert("Please select a preferred time for your order.");
+      return;
+    }
   }
 
   document.getElementById('order-options-modal').style.display = 'none';
@@ -1617,7 +2506,7 @@ async function finalizeOrderPlacement() {
 function executeFirebaseOrderSubmission(orderItems, totalAmount, customerProfile, pushSub, orderType, scheduledTime, menuKey, menuLabel) {
   const newOrderRef = db.ref('orders').push();
   const resolvedMenuKey = menuKey || 'daily';
-  const resolvedMenuLabel = menuLabel || (MENU_CONFIGS[resolvedMenuKey] ? MENU_CONFIGS[resolvedMenuKey].label : 'Daily Live Menu');
+  const resolvedMenuLabel = menuLabel || getSectionLabel(resolvedMenuKey);
   
   const orderData = {
     orderId: newOrderRef.key.slice(-4).toUpperCase(),
@@ -1671,7 +2560,10 @@ function executeFirebaseOrderSubmission(orderItems, totalAmount, customerProfile
         if (span) span.textContent = 0;
         updateWeightStepperUI(dish.id, dish.price);
       });
-      document.getElementById('order-time-input').value = "";
+      const takeawayInput = document.getElementById('order-time-input');
+      if (takeawayInput) takeawayInput.value = "";
+      const deliveryInput = document.getElementById('delivery-time-text');
+      if (deliveryInput) deliveryInput.value = "";
     })
     .catch((error) => {
       console.error("Error placing order:", error);
@@ -1686,7 +2578,7 @@ function renderCustomerOrderHistory() {
   const pastOrders = JSON.parse(localStorage.getItem('fp_customer_orders') || '[]');
 
   if (pastOrders.length === 0) {
-    container.innerHTML = `<p style="text-align:center; padding: 20px; color:#666;">No past orders yet. Orders placed from this device will appear here!</p>`;
+    container.innerHTML = `<p style="text-align:center; padding: 48px 20px; color:#666;">No past orders yet. Orders placed from this device will appear here!</p>`;
     return;
   }
 
@@ -1702,8 +2594,12 @@ function renderCustomerOrderHistory() {
 
     const dateStr = new Date(myOrder.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     
+    const sectionTagHtml = myOrder.menuLabel
+      ? `<div style="font-size: 0.74rem; font-weight: 700; color: #666; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.3px;">${myOrder.menuLabel}</div>`
+      : '';
+
     const typeEmoji = myOrder.orderType === 'Delivery' ? '🚚' : '🥡';
-    const deliveryStr = `<div style="font-weight: 600; color: #1565C0; margin: 8px 0; background: #E3F2FD; display: inline-block; padding: 3px 8px; border-radius: 6px;">
+    const deliveryStr = `<div style="font-weight: 600; color: #1565C0; margin: 8px 0; background: #E3F2FD; display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.85rem;">
         ${typeEmoji} ${myOrder.orderType} @ ${myOrder.scheduledTime}
     </div>`;
 
@@ -1713,6 +2609,7 @@ function renderCustomerOrderHistory() {
     }
 
     card.innerHTML = `
+      ${sectionTagHtml}
       <div class="customer-order-header">
         <div style="display: flex; flex-direction: column;">
           <span style="font-weight: 700; font-size: 0.95rem; color: #2D2D2D;">${dateStr}</span>
@@ -1720,9 +2617,9 @@ function renderCustomerOrderHistory() {
         </div>
         <span class="status-badge status-${myOrder.status}">${myOrder.status}</span>
       </div>
-      <p style="font-size: 0.88rem; color: #444; margin-bottom: 4px; line-height: 1.4;">${itemsSummary}</p>
+      <p style="font-size: 0.9rem; color: #444; margin-bottom: 4px; line-height: 1.45;">${itemsSummary}</p>
       ${deliveryStr}
-      <div style="font-weight: 700; color: #D9534F; font-size: 0.95rem; margin-top: 8px;">Total: ${totalDisplay}</div>
+      <div style="font-weight: 700; color: #D9534F; font-size: 0.98rem; margin-top: 8px;">Total: ${totalDisplay}</div>
     `;
 
     container.appendChild(card);
@@ -1815,6 +2712,7 @@ function showKitchenDashboardHub(pushToHistory = false) {
   document.getElementById('kitchen-orders-view').style.display = 'none';
   document.getElementById('kitchen-dashboard-view').style.display = 'flex';
   document.getElementById('main-app-title-text').textContent = 'Foodies Point';
+  applySectionSettingsToUI();
 
   if (pushToHistory) {
     history.pushState({ kitchenMode: true }, '', '#kitchen');
@@ -1830,7 +2728,7 @@ function openKitchenMenuSection(menuKey = 'daily', pushToHistory = true) {
 
   const titleEl = document.getElementById('kitchen-section-title');
   if (titleEl) {
-    titleEl.textContent = `Kitchen Console - ${cfg.label}`;
+    titleEl.textContent = `Kitchen Console - ${getSectionLabel(cfg.key)}`;
   }
 
   document.getElementById('kitchen-dashboard-view').style.display = 'none';
@@ -1855,12 +2753,14 @@ function enterKitchenMode() {
 
   document.getElementById('home-dashboard-view').style.display = 'none';
   document.getElementById('customer-view').style.display = 'none';
+  document.getElementById('customer-orders-view').style.display = 'none';
 
   document.getElementById('header-back-btn').style.display = 'inline-flex';
   
   document.getElementById('main-app-title-text').textContent = 'Foodies Point';
   document.getElementById('kitchen-version-badge').style.display = 'inline-block';
   document.getElementById('header-main-menu-btn').style.display = 'inline-flex';
+  syncCustomerHeaderOrdersBtn();
 
   showKitchenDashboardHub(false);
   
@@ -1882,6 +2782,12 @@ function handleHeaderBack() {
     closeKitchenSubPage(true);
   } else if (isKitchenMode && kitchenMenuView && kitchenMenuView.style.display === 'flex') {
     closeKitchenMenuEditor(true);
+  } else if (!isKitchenMode && currentAppView === 'customer-orders') {
+    if (previousCustomerView === 'live-menu') {
+      openMenuCategory(activeCustomerMenuKey, true);
+    } else {
+      showDashboard(true);
+    }
   } else if (!isKitchenMode && currentAppView === 'live-menu') {
     showDashboard(true);
   } else {
@@ -2103,7 +3009,11 @@ window.addEventListener('popstate', (e) => {
       exitKitchenMode(false);
     }
   } else {
-    if (e.state && e.state.page === 'dashboard') {
+    if (e.state && e.state.page === 'live-menu') {
+      openMenuCategory(e.state.menuKey || 'daily', false);
+    } else if (e.state && e.state.page === 'customer-orders') {
+      openCustomerOrdersPage(false);
+    } else {
       showDashboard(false);
     }
   }
@@ -2155,6 +3065,7 @@ function renderKitchenOrdersAccordion() {
     if (!sectionOrders || sectionOrders.length === 0) return;
 
     const cfg = MENU_CONFIGS[menuKey];
+    const sectionLabel = getSectionLabel(menuKey);
     const unattendedCount = sectionOrders.filter(o => o.status === 'PENDING').length;
     const isExpanded = !!expandedKitchenOrderSections[menuKey];
 
@@ -2172,7 +3083,7 @@ function renderKitchenOrdersAccordion() {
       : '';
 
     headerBtn.innerHTML = `
-      <span class="orders-dropdown-title">${cfg.icon} ${cfg.label}</span>
+      <span class="orders-dropdown-title">${cfg.icon} ${sectionLabel}</span>
       <span class="orders-dropdown-right">
         ${badgeHtml}
         <span class="orders-dropdown-chevron">${isExpanded ? '▲' : '▼'}</span>
@@ -2357,10 +3268,12 @@ function initFoodiesPoint() {
   warmUpPushServer();
   enforceInstallGate();
   initSecretTitleSlider();
+  initCustomMenuScrollbar();
   checkDaily6PMReset();
   
   updateCustomerPresence();
   
+  loadSectionSettings();
   loadDynamicMenuCatalog();
   listenForCustomerLiveMenu();
   renderCustomerOrderHistory();
